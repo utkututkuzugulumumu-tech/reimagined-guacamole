@@ -1,7 +1,12 @@
--- Reset and insert compact dataset for relational-algebra questions.
+-- Temiz ve tekrar üretilebilir örnek veri kümesi.
 TRUNCATE event_registration, event, member, event_category RESTART IDENTITY CASCADE;
+-- 5 kategori: alt sınır veri gereksinimini karşılar.
 INSERT INTO event_category (category_name, description) VALUES
- ('sports','Physical and competitive activities'),('workshop','Learning sessions'),('tournament','Competitive multi-round event');
+ ('sports','Physical and competitive activities'),
+ ('workshop','Learning sessions'),
+ ('tournament','Competitive multi-round event'),
+ ('culture','Cultural and social activities'),
+ ('career','Career development activities');
 INSERT INTO member (full_name,email,city,join_date,status) VALUES
  ('Ada Yilmaz','ada@example.edu','Istanbul','2026-01-10','active'),
  ('Bora Demir','bora@example.edu','Istanbul','2026-01-12','active'),
