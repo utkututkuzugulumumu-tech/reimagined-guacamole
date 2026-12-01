@@ -36,5 +36,12 @@ SAVEPOINT t13; INSERT INTO event(category_id,title,venue,start_date,end_date,cap
 -- T14 | event.fee NOT NULL | Expected SQLSTATE 23502
 SAVEPOINT t14; INSERT INTO event(category_id,title,start_date,end_date,capacity,fee) VALUES (1,'Null Fee','2026-04-10','2026-04-10',5,NULL); ROLLBACK TO t14;
 
+-- T15 | chk_registration_status | Expected SQLSTATE 23514
+SAVEPOINT t15; INSERT INTO event_registration(member_id,event_id,registered_on,registration_status) VALUES (1,1,'2026-03-03','waitlisted'); ROLLBACK TO t15;
+-- T16 | uq_event_category_name | Expected SQLSTATE 23505
+SAVEPOINT t16; INSERT INTO event_category(category_name,description) VALUES ('sports','duplicate category'); ROLLBACK TO t16;
+-- T17 | fk_event_category | Expected SQLSTATE 23503
+SAVEPOINT t17; INSERT INTO event(category_id,title,start_date,end_date,capacity,fee) VALUES (999,'Unknown Category','2026-04-10','2026-04-10',5,0); ROLLBACK TO t17;
+
 -- End the isolated test transaction; all fixtures and test writes are discarded.
 ROLLBACK;
