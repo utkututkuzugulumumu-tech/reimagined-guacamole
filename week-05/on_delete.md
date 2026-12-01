@@ -1,25 +1,42 @@
-# ON DELETE policies
+# ON DELETE davranışları
 
-| Foreign key | Parent → child | Policy | Reason | Why not the alternative? |
-|---|---|---|---|---|
-| `fk_event_category` | event_category → event | RESTRICT | A category that still has events should not be removed accidentally; reclassify events first. | CASCADE would silently delete the events in that category. |
-| `fk_registration_member` | member → event_registration | CASCADE | Registrations depend on the member and have no independent meaning after the member is deleted. | RESTRICT would require manual cleanup before deleting a member. |
-| `fk_registration_event` | event → event_registration | CASCADE | Registrations for a deleted event have no continuing meaning. | SET NULL would leave orphan-like registration rows and requires a nullable event_id. |
+| Foreign key | Ebeveyn → çocuk | Politika | Gerekçe |
+|---|---|---|---|
+| `fk_event_category` | event_category → event | RESTRICT | Bağlı etkinlik varken kategori silinmesini engeller; önce etkinlikler yeniden sınıflandırılmalıdır. |
+| `fk_registration_member` | member → event_registration | CASCADE | Üye silindiğinde ona bağlı kayıtların bağımsız anlamı kalmaz. |
+| `fk_registration_event` | event → event_registration | CASCADE | Etkinlik silindiğinde o etkinliğe ait kayıtlar da anlamsız kalır. |
 
-## CASCADE evidence
+CASCADE seçilen ilişkilerde ebeveyn silinince çocuk kayıtları otomatik silinir. Üye ve etkinlik kayıtlarının önce manuel temizlenmesini zorunlu kılmak yerine CASCADE tercih edilmiştir. Kategori ilişkisinde ise CASCADE etkinliklerin yanlışlıkla topluca silinmesine yol açabileceği için RESTRICT seçilmiştir.
 
-Run the following against the seeded database. Ada Yilmaz (member_id 1) has three registrations.
+## Üye silme kanıtı (gerçek psql çıktısını ekleyin)
+
+Seed verisinde Ada Yilmaz member_id=1 ve üç kayıt sahibidir. Aşağıdaki sorgu, silme öncesi ve sonrası sayıları aynı transaction içinde gösterir; ROLLBACK test veritabanını eski haline getirir.
 
 ```sql
-SELECT count(*) AS member_rows_before FROM member WHERE member_id=1;
-SELECT count(*) AS registration_rows_before FROM event_registration WHERE member_id=1;
+SELECT count(*) AS member_before FROM member WHERE member_id=1;
+SELECT count(*) AS registrations_before FROM event_registration WHERE member_id=1;
 BEGIN;
 DELETE FROM member WHERE member_id=1;
-SELECT count(*) AS member_rows_after FROM member WHERE member_id=1;
-SELECT count(*) AS registration_rows_after FROM event_registration WHERE member_id=1;
+SELECT count(*) AS member_after FROM member WHERE member_id=1;
+SELECT count(*) AS registrations_after FROM event_registration WHERE member_id=1;
 ROLLBACK;
 ```
 
-Expected counts: member rows 1 → 0; registration rows 3 → 0. Paste the actual psql output after running these commands; expected counts are not represented as captured output.
+Beklenen sayılar: üye 1 → 0, ilişkili kayıt 3 → 0. Bu satırlar beklenen değerlerdir; kanıt olarak terminalden alınan gerçek psql çıktısı eklenmelidir.
 
-**RESTRICT vs NO ACTION:** RESTRICT rejects the parent delete immediately if dependent rows exist. NO ACTION checks the foreign-key condition at the end of the statement (or at transaction end when the constraint is deferred), so a deferred constraint may allow the references to be removed before the check.
+## Etkinlik silme kanıtı (gerçek psql çıktısını ekleyin)
+
+```sql
+SELECT count(*) AS event_before FROM event WHERE event_id=1;
+SELECT count(*) AS registrations_before FROM event_registration WHERE event_id=1;
+BEGIN;
+DELETE FROM event WHERE event_id=1;
+SELECT count(*) AS event_after FROM event WHERE event_id=1;
+SELECT count(*) AS registrations_after FROM event_registration WHERE event_id=1;
+ROLLBACK;
+```
+
+Beklenen sayılar: etkinlik 1 → 0, ilişkili kayıt 3 → 0. Gerçek terminal çıktısı bu bölümün altına eklenmelidir.
+
+## RESTRICT ve NO ACTION farkı
+RESTRICT, bağımlı satır varken ebeveyn silme işlemini anında reddeder. NO ACTION ise foreign key kontrolünü constraint'in kontrol zamanında yapar; constraint DEFERRABLE ve ertelenmişse transaction sonuna kadar bekleyebilir. Bu aralıkta çocuk referansları kaldırılırsa işlem tamamlanabilir. Ertelenmemiş NO ACTION çoğu olağan kullanımda RESTRICT'e benzer görünür.
